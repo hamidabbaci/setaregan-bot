@@ -8,7 +8,13 @@ services:
     ports:
       - "127.0.0.1:9865:9865"
     environment:
+      DATA_DIR: /app/data
       HTTP_ADDR: ":9865"
+    volumes:
+      - bot_data:/app/data
     env_file:
       - .env
     restart: always
+
+volumes:
+  bot_data:

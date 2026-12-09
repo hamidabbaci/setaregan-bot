@@ -15,14 +15,14 @@ type PushRequest struct {
 }
 
 // تابع مدیریت درخواست API برای دریافت تاریخچه
-func getHistoryAPI(w http.ResponseWriter, r *http.Request) {
+func (s *store) getHistoryAPI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	history := loadHistory()
+	history := s.history()
 	json.NewEncoder(w).Encode(history)
 }
 
 // تابع مدیریت درخواست فرانت‌اند برای ارسال پیام
-func sendPushAPI(bot *tgbotapi.BotAPI, users map[int64]bool, adminID int64, history *[]PushMessage) http.HandlerFunc {
+func (s *store) sendPushAPI(bot *tgbotapi.BotAPI, adminID int64) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "فقط متد POST مجاز است", http.StatusMethodNotAllowed)
@@ -42,10 +42,12 @@ func sendPushAPI(bot *tgbotapi.BotAPI, users map[int64]bool, adminID int64, hist
 			Text: req.Message,
 		}
 
-		*history = append(*history, newRecord)
-		saveHistory(*history)
+		if err := s.record(newRecord); err != nil {
+			http.Error(w, "Could not save history", 500)
+			return
+		}
 
-		for userID := range users {
+		for _, userID := range s.recipients() {
 			sendBotMessage(bot, userID, req.Message)
 			time.Sleep(35 * time.Millisecond)
 		}

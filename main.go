@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -21,40 +20,6 @@ func sendBotMessage(bot *tgbotapi.BotAPI, chatID int64, text string) {
 	if err != nil {
 		log.Printf("خطا در ارسال پیام به %d: %v", chatID, err)
 	}
-}
-
-func saveUsers(users map[int64]bool) {
-	bytes, _ := json.Marshal(users)
-	os.WriteFile("users.json", bytes, 0644)
-}
-
-func loadUsers() map[int64]bool {
-	users := make(map[int64]bool)
-	bytes, err := os.ReadFile("users.json")
-	if err == nil {
-		json.Unmarshal(bytes, &users)
-	}
-	return users
-}
-
-// --- ساختار و توابع تاریخچه ---
-type PushMessage struct {
-	Time string
-	Text string
-}
-
-func saveHistory(history []PushMessage) {
-	bytes, _ := json.MarshalIndent(history, "", "  ")
-	os.WriteFile("history.json", bytes, 0644)
-}
-
-func loadHistory() []PushMessage {
-	var history []PushMessage
-	bytes, err := os.ReadFile("history.json")
-	if err == nil {
-		json.Unmarshal(bytes, &history)
-	}
-	return history
 }
 
 // --- تابع اصلی برنامه ---
@@ -90,13 +55,19 @@ func main() {
 	bot.Debug = false
 	fmt.Printf("Authorized on account %s\n", bot.Self.UserName)
 
-	users := loadUsers()
-	msgHistory := loadHistory()
+	dir := os.Getenv("DATA_DIR")
+	if dir == "" {
+		dir = "."
+	}
+	state, err := openStore(dir)
+	if err != nil {
+		log.Fatal("Cannot open data directory: ", err)
+	}
 
 	// --- بخش جدید: راه‌اندازی سرور API به صورت موازی با Goroutine ---
 	go func() {
-		http.HandleFunc("/api/history", authorized(apiToken, getHistoryAPI))
-		http.HandleFunc("/api/push", authorized(apiToken, sendPushAPI(bot, users, myAdminID, &msgHistory)))
+		http.HandleFunc("/api/history", authorized(apiToken, state.getHistoryAPI))
+		http.HandleFunc("/api/push", authorized(apiToken, state.sendPushAPI(bot, myAdminID)))
 
 		log.Printf("API listening on %s", address)
 		err := http.ListenAndServe(address, nil)
@@ -120,9 +91,10 @@ func main() {
 
 		if senderID != myAdminID {
 			if msgText == "/start" {
-				if users[senderID] == false {
-					users[senderID] = true
-					saveUsers(users)
+				if err := state.subscribe(senderID); err != nil {
+					log.Printf("subscription save failed: %v", err)
+					sendBotMessage(bot, senderID, "عضویت ذخیره نشد. دوباره تلاش کنید.")
+					continue
 				}
 				sendBotMessage(bot, senderID, "سلام! شما عضو ربات ستارگان ترید شدید و پوش مسیج‌ها را دریافت خواهید کرد.")
 			}
@@ -136,10 +108,13 @@ func main() {
 					Text: finalMessage,
 				}
 
-				msgHistory = append(msgHistory, newRecord)
-				saveHistory(msgHistory)
+				if err := state.record(newRecord); err != nil {
+					log.Printf("history save failed: %v", err)
+					sendBotMessage(bot, myAdminID, "تاریخچه ذخیره نشد؛ ارسال انجام نشد.")
+					continue
+				}
 
-				for userID := range users {
+				for _, userID := range state.recipients() {
 					sendBotMessage(bot, userID, finalMessage)
 					time.Sleep(35 * time.Millisecond)
 				}
@@ -148,6 +123,7 @@ func main() {
 
 			} else if msgText == "history" {
 
+				msgHistory := state.history()
 				if len(msgHistory) == 0 {
 					sendBotMessage(bot, myAdminID, "هنوز هیچ پیامی در تاریخچه ثبت نشده است.")
 				} else {

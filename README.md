@@ -34,6 +34,12 @@ The HTTP service defaults to `127.0.0.1:9865`. Send the API token in the `Author
 2. From the administrator's private chat, send `push Hello from Setaregan`. The test subscriber receives the text after the prefix.
 3. In the administrator chat, send `history` to see the recorded messages and timestamps.
 
-The bot loads and writes `users.json` and `history.json` in its working directory. History records broadcast requests; delivery failures are logged separately. Stop the bot with Ctrl+C.
+The bot loads and writes `users.json` and `history.json` in `DATA_DIR` (the working directory by default). History records broadcast requests; delivery failures are logged separately. Stop the bot with Ctrl+C.
 
 Subscriber IDs, message history and local credentials belong in the running installation. Git ignores these files, and the Docker build accepts only Go sources and dependency manifests.
+
+## Existing installations and Docker
+
+Before replacing an older container, stop it and back up its `/app/users.json` and `/app/history.json` files. For an existing Git checkout, back up those two files before pulling the update that removes the tracked copies. Restore your own files into the new data directory before starting the bot. The existing JSON format is supported.
+
+Compose uses a named volume mounted at `/app/data` and publishes the API on host loopback. Keep the volume when recreating the container. Run one bot instance per data directory.
