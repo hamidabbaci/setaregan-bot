@@ -35,3 +35,5 @@ The HTTP service defaults to `127.0.0.1:9865`. Send the API token in the `Author
 3. In the administrator chat, send `history` to see the recorded messages and timestamps.
 
 The bot loads and writes `users.json` and `history.json` in its working directory. History records broadcast requests; delivery failures are logged separately. Stop the bot with Ctrl+C.
+
+Subscriber IDs, message history and local credentials belong in the running installation. Git ignores these files, and the Docker build accepts only Go sources and dependency manifests.

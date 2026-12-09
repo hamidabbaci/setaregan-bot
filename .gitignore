@@ -1,2 +1,7 @@
 .env
 .idea/
+
+.env.*
+/users.json
+/history.json
+/data/
