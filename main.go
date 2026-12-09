@@ -60,11 +60,19 @@ func loadHistory() []PushMessage {
 // --- تابع اصلی برنامه ---
 func main() {
 	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("خطا: فایل .env پیدا نشد!")
+	if err != nil && !os.IsNotExist(err) {
+		log.Fatal("invalid .env file")
 	}
 
 	botToken := os.Getenv("BOT_TOKEN")
+	apiToken := os.Getenv("API_TOKEN")
+	if len(apiToken) < 32 || apiToken == botToken || botToken == "" {
+		log.Fatal("Set BOT_TOKEN and a separate API_TOKEN of at least 32 characters")
+	}
+	address := os.Getenv("HTTP_ADDR")
+	if address == "" {
+		address = "127.0.0.1:9865"
+	}
 	adminIDStr := os.Getenv("ADMIN_ID")
 
 	myAdminID, err := strconv.ParseInt(adminIDStr, 10, 64)
@@ -76,10 +84,10 @@ func main() {
 
 	bot, err := tgbotapi.NewBotAPIWithAPIEndpoint(botToken, baleEndpoint)
 	if err != nil {
-		log.Panic(err)
+		log.Fatal("Bale connection failed")
 	}
 
-	bot.Debug = true
+	bot.Debug = false
 	fmt.Printf("Authorized on account %s\n", bot.Self.UserName)
 
 	users := loadUsers()
@@ -87,11 +95,11 @@ func main() {
 
 	// --- بخش جدید: راه‌اندازی سرور API به صورت موازی با Goroutine ---
 	go func() {
-		http.HandleFunc("/api/history", getHistoryAPI)
-		http.HandleFunc("/api/push", sendPushAPI(bot, users, myAdminID, &msgHistory))
+		http.HandleFunc("/api/history", authorized(apiToken, getHistoryAPI))
+		http.HandleFunc("/api/push", authorized(apiToken, sendPushAPI(bot, users, myAdminID, &msgHistory)))
 
-		fmt.Println("API Server is running on port 9865...")
-		err := http.ListenAndServe(":9865", nil)
+		log.Printf("API listening on %s", address)
+		err := http.ListenAndServe(address, nil)
 		if err != nil {
 			log.Fatal("خطا در راه‌اندازی سرور API: ", err)
 		}

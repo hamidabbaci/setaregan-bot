@@ -19,7 +19,14 @@ BOT_TOKEN=replace_with_test_bot_token
 ADMIN_ID=replace_with_numeric_admin_chat_id
 ```
 
-Run `./setaregan-bot` on an isolated development machine. The current version opens an HTTP service on port 9865 on all interfaces. Its broadcast and history routes have no access control. Use test chats and keep this port inaccessible to other clients.
+Generate a separate API token once, then start the bot.
+
+```sh
+printf 'API_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
+./setaregan-bot
+```
+
+The HTTP service defaults to `127.0.0.1:9865`. Send the API token in the `Authorization: Bearer <API_TOKEN>` header for both `GET /api/history` and `POST /api/push`. Use a private backend to hold the token.
 
 ## Chat walkthrough
 

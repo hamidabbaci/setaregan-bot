@@ -6,7 +6,9 @@ services:
     container_name: setaregan_bot_container
 
     ports:
-      - "9865:9865"
+      - "127.0.0.1:9865:9865"
+    environment:
+      HTTP_ADDR: ":9865"
     env_file:
       - .env
     restart: always
