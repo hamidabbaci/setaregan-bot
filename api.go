@@ -4,7 +4,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
-	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 )
@@ -36,27 +35,16 @@ func (s *store) sendPushAPI(bot *tgbotapi.BotAPI, adminID int64) http.HandlerFun
 			return
 		}
 
-		currentTime := time.Now().Format("2006-01-02 15:04:05")
-		newRecord := PushMessage{
-			Time: currentTime,
-			Text: req.Message,
-		}
-
-		if err := s.record(newRecord); err != nil {
-			http.Error(w, "Could not save history", 500)
+		report, err := s.broadcast(bot, req.Message)
+		if err != nil {
+			http.Error(w, "Could not save history", http.StatusInternalServerError)
 			return
 		}
-
-		for _, userID := range s.recipients() {
-			sendBotMessage(bot, userID, req.Message)
-			time.Sleep(35 * time.Millisecond)
-		}
-
-		sendBotMessage(bot, adminID, "ارسال از پنل وب:\n"+req.Message)
+		sendBotMessage(bot, adminID, "ارسال از پنل وب:\n"+req.Message+"\n"+report.summary())
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]string{"status": "success"})
+		json.NewEncoder(w).Encode(report)
 	}
 }
 

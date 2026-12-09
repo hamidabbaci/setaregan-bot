@@ -7,19 +7,19 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 	"github.com/joho/godotenv"
 )
 
 // --- توابع کمکی ---
-func sendBotMessage(bot *tgbotapi.BotAPI, chatID int64, text string) {
+func sendBotMessage(bot *tgbotapi.BotAPI, chatID int64, text string) error {
 	msg := tgbotapi.NewMessage(chatID, text)
 	_, err := bot.Send(msg)
 	if err != nil {
-		log.Printf("خطا در ارسال پیام به %d: %v", chatID, err)
+		log.Print("Bale sendMessage failed")
 	}
+	return err
 }
 
 // --- تابع اصلی برنامه ---
@@ -102,24 +102,13 @@ func main() {
 			if strings.HasPrefix(msgText, "push ") {
 				finalMessage := strings.TrimPrefix(msgText, "push ")
 
-				currentTime := time.Now().Format("2006-01-02 15:04:05")
-				newRecord := PushMessage{
-					Time: currentTime,
-					Text: finalMessage,
-				}
-
-				if err := state.record(newRecord); err != nil {
+				report, err := state.broadcast(bot, finalMessage)
+				if err != nil {
 					log.Printf("history save failed: %v", err)
 					sendBotMessage(bot, myAdminID, "تاریخچه ذخیره نشد؛ ارسال انجام نشد.")
 					continue
 				}
-
-				for _, userID := range state.recipients() {
-					sendBotMessage(bot, userID, finalMessage)
-					time.Sleep(35 * time.Millisecond)
-				}
-
-				sendBotMessage(bot, myAdminID, "پوش مسیج با موفقیت ارسال شد و در تاریخچه ثبت گردید!")
+				sendBotMessage(bot, myAdminID, report.summary())
 
 			} else if msgText == "history" {
 
